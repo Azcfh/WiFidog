@@ -1,0 +1,18 @@
+# 本机配置（含真实 Wi-Fi 名称，绝对不要提交）
+wifi-auto.config.json
+
+# 运行日志
+wifi-auto.log
+wifi-auto.log.old
+*.log
+
+# 编译产物（通过 GitHub Releases 分发，不进仓库）
+dist/
+
+# 编辑器 / 系统垃圾
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store

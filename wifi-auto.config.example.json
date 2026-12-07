@@ -1,0 +1,12 @@
+{
+    "intervalSeconds": 20,
+    "networks": [
+        "你的Wi-Fi-1",
+        "你的Wi-Fi-2"
+    ],
+    "powerOffEnabled": false,
+    "powerOffTime": "23:00",
+    "powerOffMode": "hibernate",
+    "powerOnEnabled": false,
+    "powerOnTime": "08:00"
+}
