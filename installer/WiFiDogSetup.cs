@@ -13,8 +13,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("WiFi Dog Setup")]
 [assembly: AssemblyProduct("WiFi Dog")]
 [assembly: AssemblyDescription("WiFi Dog installer / updater")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 namespace WiFiDogSetup
 {

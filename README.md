@@ -167,8 +167,19 @@ gh repo create wifi-dog --public --source . --remote origin --push
 
 ```bash
 powershell -ExecutionPolicy Bypass -File .\installer\build.ps1
-gh release create v1.0.0 .\dist\WiFiDogSetup.exe --title "v1.0.0" --notes "WiFi Dog installer"
+gh release create v1.0.1 .\dist\WiFiDogSetup.exe --title "v1.0.1" --notes "WiFi Dog installer"
 ```
+
+也可以让 GitHub Actions 自动完成。推一个 `v*` tag 即可：
+
+```bash
+git tag v1.0.1
+git push origin v1.0.1
+```
+
+工作流在 `.github/workflows/release.yml`：在 Windows runner 上编译
+`dist/WiFiDogSetup.exe`，然后自动创建 Release 并上传。手动在 Actions 页面点
+`Run workflow` 只构建不发布。
 
 或者先在 GitHub 网页建空仓库，再：
 
