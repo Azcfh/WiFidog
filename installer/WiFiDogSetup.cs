@@ -143,7 +143,15 @@ namespace WiFiDogSetup
                         client.Headers[HttpRequestHeader.UserAgent] = "WiFiDogSetup/1.0";
                         client.DownloadFile(url, dest);
                     }
-                    if (new FileInfo(dest).Length > 0) return;
+                    if (new FileInfo(dest).Length > 0)
+                    {
+                        if (!IsZipFile(dest))
+                        {
+                            TryDelete(dest);
+                            throw new InvalidOperationException("下载到的不是 ZIP 文件，仓库可能还是空的，或分支不存在。");
+                        }
+                        return;
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -155,6 +163,16 @@ namespace WiFiDogSetup
             string detail = last != null ? "\n" + last.Message : "";
             throw new InvalidOperationException(
                 "下载失败。请确认仓库里已经有代码，并且网络可以访问 GitHub。" + detail);
+        }
+
+        private static bool IsZipFile(string path)
+        {
+            using (FileStream stream = File.OpenRead(path))
+            {
+                int first = stream.ReadByte();
+                int second = stream.ReadByte();
+                return first == 0x50 && second == 0x4B;
+            }
         }
 
         private static string FindSourceDir(string root)
