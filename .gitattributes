@@ -8,3 +8,6 @@
 
 *.md   text eol=lf
 *.json text eol=lf
+
+# 图标是二进制，别做行尾转换
+*.ico binary

@@ -41,6 +41,7 @@ namespace WiFiDogSetup
 
             if (silent)
             {
+                try { Console.OutputEncoding = System.Text.Encoding.UTF8; } catch { }
                 try
                 {
                     Installer.Install(dir ?? Installer.DefaultInstallDir, zip, null);
@@ -138,10 +139,22 @@ namespace WiFiDogSetup
                 if (string.IsNullOrEmpty(url)) continue;
                 try
                 {
-                    using (WebClient client = new WebClient())
+                    HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+                    request.UserAgent = "WiFiDogSetup/1.0";
+                    request.Timeout = 60000;
+                    request.ReadWriteTimeout = 60000;
+                    request.AllowAutoRedirect = true;
+
+                    using (WebResponse response = request.GetResponse())
+                    using (Stream input = response.GetResponseStream())
+                    using (FileStream output = File.Create(dest))
                     {
-                        client.Headers[HttpRequestHeader.UserAgent] = "WiFiDogSetup/1.0";
-                        client.DownloadFile(url, dest);
+                        byte[] buffer = new byte[81920];
+                        int read;
+                        while ((read = input.Read(buffer, 0, buffer.Length)) > 0)
+                        {
+                            output.Write(buffer, 0, read);
+                        }
                     }
                     if (new FileInfo(dest).Length > 0)
                     {
@@ -372,7 +385,8 @@ namespace WiFiDogSetup
                 {
                     if (!IsDisposed && IsHandleCreated)
                     {
-                        BeginInvoke(new Action(delegate { lblStatus.Text = message; }));
+                        try { BeginInvoke(new Action(delegate { lblStatus.Text = message; })); }
+                        catch { }
                     }
                 };
 

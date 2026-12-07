@@ -106,6 +106,14 @@ function Write-Config {
 # 定时开关机
 # ---------------------------------------------------------------------------
 
+function Get-NextScheduleTime {
+    param([string]$Time)
+    $at = [datetime]::Today.Add([TimeSpan]::Parse($Time))
+    # 时间已经过了就排到明天，避免注册后立刻触发一次关机
+    if ($at -le (Get-Date)) { $at = $at.AddDays(1) }
+    return $at
+}
+
 function Set-PowerSchedule {
     param([hashtable]$Schedule)
 
@@ -121,8 +129,8 @@ function Set-PowerSchedule {
             $arguments = '/s /t 60 /f'
         }
         $action = New-ScheduledTaskAction -Execute $shutdownExe -Argument $arguments
-        $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.Add([TimeSpan]::Parse($Schedule.powerOffTime)))
-        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+        $trigger = New-ScheduledTaskTrigger -Daily -At (Get-NextScheduleTime $Schedule.powerOffTime)
+        $settings = New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
         $principal = New-ScheduledTaskPrincipal -UserId $script:UserId -LogonType Interactive -RunLevel Limited
         Register-ScheduledTask -TaskName $shutdownTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
     } else {
@@ -132,8 +140,8 @@ function Set-PowerSchedule {
     if ($Schedule.powerOnEnabled) {
         # 这个任务本身什么都不做，只借 WakeToRun 把机器叫醒
         $action = New-ScheduledTaskAction -Execute $cmdExe -Argument '/c exit'
-        $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.Add([TimeSpan]::Parse($Schedule.powerOnTime)))
-        $settings = New-ScheduledTaskSettingsSet -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
+        $trigger = New-ScheduledTaskTrigger -Daily -At (Get-NextScheduleTime $Schedule.powerOnTime)
+        $settings = New-ScheduledTaskSettingsSet -Hidden -WakeToRun -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
         $principal = New-ScheduledTaskPrincipal -UserId $script:UserId -LogonType Interactive -RunLevel Limited
         Register-ScheduledTask -TaskName $wakeTask -Action $action -Trigger $trigger -Settings $settings -Principal $principal -Force | Out-Null
 
@@ -154,7 +162,7 @@ function Test-IsAdmin {
 function Get-MonitorProcesses {
     try {
         return @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction Stop |
-            Where-Object { $_.CommandLine -and ($_.CommandLine -match 'wifi-auto\.ps1') })
+            Where-Object { $_.CommandLine -and ($_.CommandLine -match 'wifi-auto\.ps1') -and ($_.CommandLine -notmatch '-Diagnose') })
     } catch {
         return @()
     }
@@ -283,11 +291,11 @@ function Invoke-DiagnoseText {
 function Update-MonitorState {
     $procs = @(Get-MonitorProcesses)
     if ($procs.Count -gt 0) {
-        $statusLabel.Text = "监控运行中（PID $($procs[0].ProcessId)）"
+        $monitorLabel.Text = "监控运行中（PID $($procs[0].ProcessId)）"
         $btnStart.Enabled = $false
         $btnStop.Enabled = $true
     } else {
-        $statusLabel.Text = '监控未运行'
+        $monitorLabel.Text = '监控未运行'
         $btnStart.Enabled = $true
         $btnStop.Enabled = $false
     }
@@ -567,8 +575,13 @@ $grpLog.Controls.Add($txtLog)
 # --- 底部状态栏 -----------------------------------------------------------
 
 $statusStrip = New-Object System.Windows.Forms.StatusStrip
+$monitorLabel = New-Object System.Windows.Forms.ToolStripStatusLabel
+$monitorLabel.Text = '监控未运行'
 $statusLabel = New-Object System.Windows.Forms.ToolStripStatusLabel
 $statusLabel.Text = '就绪'
+$statusLabel.Spring = $true
+$statusLabel.TextAlign = [System.Drawing.ContentAlignment]::MiddleLeft
+[void]$statusStrip.Items.Add($monitorLabel)
 [void]$statusStrip.Items.Add($statusLabel)
 
 $form.Controls.Add($grpStatus)
@@ -629,7 +642,6 @@ try {
     $notifyIcon.Icon = [System.Drawing.SystemIcons]::Application
 }
 $notifyIcon.Text = 'Wi-Fi 自动切换'
-$notifyIcon.Visible = $true
 
 $trayMenu = New-Object System.Windows.Forms.ContextMenuStrip
 $miOpen = $trayMenu.Items.Add('打开面板')
@@ -712,11 +724,8 @@ $btnSave.Add_Click({
     })
 
 $btnApplySchedule.Add_Click({
+        # 定时开关机和 Wi-Fi 目标列表无关，没填网络也应该允许应用
         $networks = @($txtNetworks.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-        if ($networks.Count -eq 0) {
-            [System.Windows.Forms.MessageBox]::Show('目标 Wi-Fi 至少要填一个（每行一个）。', '提示', 'OK', 'Warning') | Out-Null
-            return
-        }
 
         $schedule = Get-ScheduleFromUi
         try {
@@ -948,12 +957,18 @@ if (-not $hasLock) {
         }
     } catch { }
 
+    try {
+        $notifyIcon.Visible = $false
+        $notifyIcon.Dispose()
+    } catch { }
     try { $mutex.Dispose() } catch { }
     $form.Dispose()
     return
 }
 
 try {
+    # 只有确认拿到单实例锁之后才显示托盘图标，避免第二次启动闪一下
+    $notifyIcon.Visible = $true
     # 用 Application.Run 而不是 ShowDialog：隐藏到托盘后消息循环还要继续跑
     [System.Windows.Forms.Application]::Run($form)
 }
