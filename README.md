@@ -191,3 +191,7 @@ git push -u origin main
 
 `.gitignore` 已经排除本机配置和日志，`.gitattributes` 保证 `.bat` 以 CRLF 检出，
 避免 cmd 解析出错。
+
+## License
+
+GPL-3.0-or-later。Copyright (C) 2026 Azcfh。完整文本见 [LICENSE](LICENSE)。
